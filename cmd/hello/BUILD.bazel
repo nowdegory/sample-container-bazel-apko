@@ -1,0 +1,22 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library")
+
+go_library(
+    name = "hello_lib",
+    srcs = ["main.go"],
+    importpath = "example.com/hello/cmd/hello",
+    visibility = ["//visibility:private"],
+    deps = [
+        "@com_github_google_uuid//:uuid",
+        "@com_github_sirupsen_logrus//:logrus",
+    ],
+)
+
+go_binary(
+    name = "hello",
+    embed = [":hello_lib"],
+    pure = "on",
+    static = "on",
+    goos = "linux",
+    goarch = "amd64",
+    visibility = ["//visibility:public"],
+)

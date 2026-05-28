@@ -1,0 +1,12 @@
+load("@rules_apko//apko:defs.bzl", "apko_image")
+
+exports_files(["apko.lock.json"])
+
+apko_image(
+    name = "base",
+    config = "apko.yaml",
+    contents = "@hello_base//:contents",
+    tag = "hello-base:latest",
+    architecture = "amd64",
+    visibility = ["//visibility:public"],
+)

@@ -1,0 +1,1 @@
+exports_files(["sbom_from_apko_lock.py"])

@@ -1,0 +1,38 @@
+# Bazel
+bazel-*
+.bazelrc.user
+MODULE.bazel.lock.user
+
+# Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+vendor/
+
+# Build artifacts
+/dist/
+/build/
+*.tar
+*.tar.gz
+*.oci
+*.sbom.json
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Local environment
+.env
+.env.local
+*.local
+
+# Logs
+*.log
