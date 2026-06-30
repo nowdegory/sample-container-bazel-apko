@@ -33,24 +33,41 @@ load:
 	$(BAZEL) run //:load
 	docker tag hello:latest $(REGISTRY)/$(REPOSITORY):$(TAG)
 
-push: load
-	docker push $(REGISTRY)/$(REPOSITORY):$(TAG)
-
 run: load
 	docker run --rm $(REGISTRY)/$(REPOSITORY):$(TAG)
+
+push: load
+	docker push $(REGISTRY)/$(REPOSITORY):$(TAG)
 
 bazel-bin/sbom.cdx.json:
 	$(BAZEL) build //:sbom
 	@echo "SBOM: bazel-bin/sbom.cdx.json"
 
+sboms/bazel.syft.json: bazel-bin/sbom.cdx.json
+	# fix location (Anchore v5 will reject an SBOM without it)
+	jq '.components |= map( \
+	      if (.purl // "") | startswith("pkg:golang/") \
+	      then .properties += [{"name": "syft:location:0:path", "value": "/usr/local/bin/hello"}] \
+	      else . \
+	      end)' $< | \
+		      jq '.metadata.component = { \
+		          "type": "container", \
+                          "name": "$(REPOSITORY)", \
+			  }' > sboms/tmp.json
+	anchorectl syft convert sboms/tmp.json --output syft-json=$@
+	rm -f sboms/tmp.json
 
-bazel-bin/sbom.syft.json: bazel-bin/sbom.cdx.json
-	syft convert bazel-bin/sbom.cdx.json --output syft-json=bazel-bin/sbom.syft.json
+sboms/image.syft.json: push
+	anchorectl syft scan $(REGISTRY)/$(REPOSITORY):$(TAG) --output syft-json --file $@
 
-sbom: bazel-bin/sbom.cdx.json bazel-bin/sbom.syft.json
+sboms/enriched-sbom.syft.json: sboms/image.syft.json sboms/bazel.syft.json
+	# enrich the image SBOM with the components from the Bazel SBOM
+	jq --slurpfile source sboms/bazel.syft.json '.artifacts += ($$source[0].artifacts | map(select((.purl // "") | startswith("pkg:apk") | not)))' $< > $@
 
-grypescan: sbom
-	grype sbom:bazel-bin/sbom.syft.json
+sbom: sboms/enriched-sbom.syft.json
+
+grypescan: sboms/enriched-sbom.syft.json
+	grype sbom:$<
 
 trivyscan: load
 	trivy image $(REGISTRY)/$(REPOSITORY):$(TAG)
